@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RC Telemetry Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <style>
+        /* Monochrome Theme Variables */
+        :root {
+            --bg: #0a0a0a;
+            --panel: #111;
+            --ink: #fff;
+            --muted: #bbb;
+            --grid: #2a2a2a;
+            --line1: #eaeaea;
+            --line2: #cfcfcf;
+            --line3: #a8a8a8;
+            --accent: #fff;
+            --critical: #ff4444;
+            --warning: #ffaa44;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            background: var(--bg);
+            color: var(--ink);
+            overflow-x: auto;
+            min-height: 100vh;
+        }
+
+        .header {
+            text-align: center;
+            padding: 20px;
+            background: var(--panel);
+            border-bottom: 1px solid var(--grid);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 300;
+            letter-spacing: 3px;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, var(--line1), var(--line2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header .subtitle {
+            color: var(--muted);
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: var(--panel);
+            border-bottom: 1px solid var(--grid);
+            font-size: 0.8rem;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-light {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4CAF50;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(600px, 1fr));
+            gap: 20px;
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .chart-container {
+            background: var(--panel);
+            border: 1px solid var(--grid);
+            border-radius: 8px;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .chart-container:hover {
+            border-color: var(--line1);
+            box-shadow: 0 0 20px rgba(234, 234, 234, 0.1);
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--grid);
+        }
+
+        .chart-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--ink);
+            letter-spacing: 1px;
+        }
+
+        .chart-value {
+            font-size: 1.4rem;
+            font-weight: 300;
+            color: var(--accent);
+            font-family: 'Monaco', monospace;
+        }
+
+        .chart-unit {
+            font-size: 0.8rem;
+            color: var(--muted);
+            margin-left: 4px;
+        }
+
+        .chart-canvas {
+            height: 300px;
+            position: relative;
+        }
+
+        .alert-banner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--critical);
+            color: white;
+            padding: 20px 40px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            z-index: 1000;
+            display: none;
+            animation: alertFlash 0.5s ease-in-out;
+            box-shadow: 0 0 30px rgba(255, 68, 68, 0.5);
+        }
+
+        @keyframes alertFlash {
+            0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 100;
+        }
+
+        .control-btn {
+            background: var(--panel);
+            border: 1px solid var(--grid);
+            color: var(--ink);
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s ease;
+            font-family: monospace;
+        }
+
+        .control-btn:hover {
+            background: var(--grid);
+            border-color: var(--line1);
+        }
+
+        .control-btn.active {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        .stats-panel {
+            grid-column: 1 / -1;
+            background: var(--panel);
+            border: 1px solid var(--grid);
+            border-radius: 8px;
+            padding: 20px;
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+        }
+
+        .stat-item {
+            flex: 1;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 300;
+            color: var(--accent);
+            font-family: monospace;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+                padding: 10px;
+            }
+            
+            .chart-container {
+                padding: 15px;
+            }
+            
+            .header h1 {
+                font-size: 1.8rem;
+            }
+            
+            .controls {
+                bottom: 10px;
+                right: 10px;
+                flex-direction: column;
+            }
+        }
+
+        /* Loading animation */
+        .loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 2px solid var(--grid);
+            border-top: 2px solid var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading" id="loading">
+        <div class="loading-spinner"></div>
+    </div>
+
+    <div class="header">
+        <h1>🏎️ RC TELEMETRY</h1>
+        <div class="subtitle">REAL-TIME FUEL CELL MONITORING SYSTEM</div>
+    </div>
+
+    <div class="status-bar">
+        <div class="status-item">
+            <div class="status-light"></div>
+            <span>DEVICE: RC-001</span>
+        </div>
+        <div class="status-item">
+            <span>SAMPLING: 10Hz</span>
+        </div>
+        <div class="status-item">
+            <span id="timestamp">--:--:--</span>
+        </div>
+        <div class="status-item">
+            <span>RUN: <span id="runId">DEMO-001</span></span>
+        </div>
+    </div>
+
+    <div class="stats-panel">
+        <div class="stat-item">
+            <div class="stat-label">Max Power</div>
+            <div class="stat-value" id="maxPower">0<span class="chart-unit">W</span></div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">Avg Current</div>
+            <div class="stat-value" id="avgCurrent">0<span class="chart-unit">A</span></div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">Min Battery</div>
+            <div class="stat-value" id="minBattery">0<span class="chart-unit">V</span></div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">Samples</div>
+            <div class="stat-value" id="sampleCount">0</div>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <div class="chart-container">
+            <div class="chart-header">
+                <div class="chart-title">🔋 BATTERY VOLTAGE</div>
+                <div class="chart-value" id="batteryValue">0.000<span class="chart-unit">V</span></div>
+            </div>
+            <div class="chart-canvas">
+                <canvas id="batteryChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-header">
+                <div class="chart-title">⚡ FUEL CELL VOLTAGE</div>
+                <div class="chart-value" id="fuelCellVoltageValue">0.000<span class="chart-unit">V</span></div>
+            </div>
+            <div class="chart-canvas">
+                <canvas id="fuelCellVoltageChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-header">
+                <div class="chart-title">🔌 FUEL CELL CURRENT</div>
+                <div class="chart-value" id="fuelCellCurrentValue">0.000<span class="chart-unit">A</span></div>
+            </div>
+            <div class="chart-canvas">
+                <canvas id="fuelCellCurrentChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-header">
+                <div class="chart-title">💪 FUEL CELL POWER</div>
+                <div class="chart-value" id="fuelCellPowerValue">0.000<span class="chart-unit">W</span></div>
+            </div>
+            <div class="chart-canvas">
+                <canvas id="fuelCellPowerChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="control-btn active" id="smoothingBtn">SMOOTHING</button>
+        <button class="control-btn" id="pauseBtn">PAUSE</button>
+        <button class="control-btn" id="resetBtn">RESET</button>
+    </div>
+
+    <div class="alert-banner" id="alertBanner">
+        🚨 CRITICAL ALERT 🚨
+    </div>
+
+    <script>
+        // Telemetry Simulator Class
+        class TelemetrySimulator {
+            constructor() {
+                this.startTime = Date.now();
+                this.throttlePosition = 0.0;
+                this.batteryCycles = 0;
+                this.sampleCount = 0;
+                this.maxPower = 0;
+                this.totalCurrent = 0;
+                this.minBattery = 12.0;
+                this.smoothing = true;
+                this.paused = false;
+                
+                this.initCharts();
+                this.start();
+            }
+
+            generateThrottleInput(elapsedTime) {
+                const cycleTime = 30.0;
+                const phase = (elapsedTime % cycleTime) / cycleTime;
+                
+                if (phase < 0.3) {
+                    return Math.min(0.9, phase * 3.0);
+                } else if (phase < 0.6) {
+                    return 0.8 + (Math.random() - 0.5) * 0.2;
+                } else if (phase < 0.8) {
+                    return Math.max(0.2, 0.8 - (phase - 0.6) * 4.0);
+                } else {
+                    return 0.1 + Math.random() * 0.1;
+                }
+            }
+
+            generateBatteryVoltage(throttle) {
+                const baseVoltage = 11.1;
+                const loadSag = throttle * 0.8;
+                const degradation = Math.min(0.5, this.batteryCycles * 0.001);
+                const noise = (Math.random() - 0.5) * 0.1;
+                
+                const voltage = baseVoltage - loadSag - degradation + noise;
+                return Math.max(6.0, voltage);
+            }
+
+            generateFuelCellVoltage(throttle) {
+                const noLoadVoltage = 12.0;
+                const loadDrop = throttle * 2.0;
+                const variation = (Math.random() - 0.5) * 0.2;
+                
+                const voltage = noLoadVoltage - loadDrop + variation;
+                return Math.max(8.0, voltage);
+            }
+
+            generateFuelCellCurrent(throttle, fcVoltage) {
+                let baseCurrent = throttle * 40.0;
+                
+                if (Math.random() < 0.1) {
+                    baseCurrent += Math.random() * 15 + 5;
+                }
+                
+                const noise = (Math.random() - 0.5) * 2;
+                const current = Math.max(0, baseCurrent + noise);
+                return Math.min(50.0, current);
+            }
+
+            generateSample() {
+                const elapsed = (Date.now() - this.startTime) / 1000.0;
+                this.throttlePosition = this.generateThrottleInput(elapsed);
+                
+                const batteryVoltage = this.generateBatteryVoltage(this.throttlePosition);
+                const fcVoltage = this.generateFuelCellVoltage(this.throttlePosition);
+                const fcCurrent = this.generateFuelCellCurrent(this.throttlePosition, fcVoltage);
+                const fcPower = fcVoltage * fcCurrent;
+                
+                this.batteryCycles += 0.0001;
+                this.sampleCount++;
+                this.totalCurrent += fcCurrent;
+                this.maxPower = Math.max(this.maxPower, fcPower);
+                this.minBattery = Math.min(this.minBattery, batteryVoltage);
+                
+                return {
+                    timestamp: new Date(),
+                    batteryVoltage: Number(batteryVoltage.toFixed(3)),
+                    fuelCellVoltage: Number(fcVoltage.toFixed(3)),
+                    fuelCellCurrent: Number(fcCurrent.toFixed(3)),
+                    fuelCellPower: Number(fcPower.toFixed(3))
+                };
+            }
+
+            checkAlerts(sample) {
+                if (sample.batteryVoltage < 6.6) {
+                    this.showAlert(`BATTERY UNDERVOLTAGE: ${sample.batteryVoltage}V`);
+                }
+                if (sample.fuelCellCurrent > 45) {
+                    this.showAlert(`FUEL CELL OVERCURRENT: ${sample.fuelCellCurrent}A`);
+                }
+            }
+
+            showAlert(message) {
+                const banner = document.getElementById('alertBanner');
+                banner.textContent = message;
+                banner.style.display = 'block';
+                setTimeout(() => {
+                    banner.style.display = 'none';
+                }, 3000);
+            }
+
+            updateStats() {
+                document.getElementById('maxPower').textContent = `${this.maxPower.toFixed(1)}`;
+                document.getElementById('avgCurrent').textContent = `${(this.totalCurrent / this.sampleCount).toFixed(1)}`;
+                document.getElementById('minBattery').textContent = `${this.minBattery.toFixed(2)}`;
+                document.getElementById('sampleCount').textContent = this.sampleCount;
+            }
+
+            updateTimestamp() {
+                const now = new Date();
+                document.getElementById('timestamp').textContent = 
+                    now.toLocaleTimeString('en-US', { hour12: false });
+            }
+
+            applySmoothing(newValue, oldValue, factor = 0.7) {
+                return this.smoothing ? oldValue * factor + newValue * (1 - factor) : newValue;
+            }
+
+            initCharts() {
+                Chart.defaults.color = '#bbbbbb';
+                Chart.defaults.borderColor = '#2a2a2a';
+                Chart.defaults.backgroundColor = '#111111';
+
+                const commonOptions = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#111',
+                            titleColor: '#fff',
+                            bodyColor: '#bbb',
+                            borderColor: '#2a2a2a',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: {
+                                displayFormats: {
+                                    second: 'HH:mm:ss'
+                                }
+                            },
+                            grid: { color: '#2a2a2a' },
+                            ticks: { color: '#bbbbbb' }
+                        },
+                        y: {
+                            grid: { color: '#2a2a2a' },
+                            ticks: { color: '#bbbbbb' }
+                        }
+                    },
+                    elements: {
+                        point: { radius: 0 },
+                        line: { 
+                            tension: 0.4,
+                            borderWidth: 2
+                        }
+                    },
+                    interaction: { intersect: false },
+                    animation: {
+                        duration: 150,
+                        easing: 'easeOutCubic'
+                    }
+                };
+
+                // Battery Chart
+                this.batteryChart = new Chart(document.getElementById('batteryChart'), {
+                    type: 'line',
+                    data: {
+                        datasets: [{
+                            label: 'Battery Voltage',
+                            data: [],
+                            borderColor: '#eaeaea',
+                            backgroundColor: 'rgba(234, 234, 234, 0.1)'
+                        }]
+                    },
+                    options: {
+                        ...commonOptions,
+                        scales: {
+                            ...commonOptions.scales,
+                            y: {
+                                ...commonOptions.scales.y,
+                                min: 6,
+                                max: 12,
+                                ticks: {
+                                    ...commonOptions.scales.y.ticks,
+                                    callback: (value) => `${value}V`
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // Fuel Cell Voltage Chart
+                this.fcVoltageChart = new Chart(document.getElementById('fuelCellVoltageChart'), {
+                    type: 'line',
+                    data: {
+                        datasets: [{
+                            label: 'FC Voltage',
+                            data: [],
+                            borderColor: '#cfcfcf',
+                            backgroundColor: 'rgba(207, 207, 207, 0.1)'
+                        }]
+                    },
+                    options: {
+                        ...commonOptions,
+                        scales: {
+                            ...commonOptions.scales,
+                            y: {
+                                ...commonOptions.scales.y,
+                                min: 8,
+                                max: 13,
+                                ticks: {
+                                    ...commonOptions.scales.y.ticks,
+                                    callback: (value) => `${value}V`
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // Fuel Cell Current Chart
+                this.fcCurrentChart = new Chart(document.getElementById('fuelCellCurrentChart'), {
+                    type: 'line',
+                    data: {
+                        datasets: [{
+                            label: 'FC Current',
+                            data: [],
+                            borderColor: '#a8a8a8',
+                            backgroundColor: 'rgba(168, 168, 168, 0.1)'
+                        }]
+                    },
+                    options: {
+                        ...commonOptions,
+                        scales: {
+                            ...commonOptions.scales,
+                            y: {
+                                ...commonOptions.scales.y,
+                                min: 0,
+                                max: 50,
+                                ticks: {
+                                    ...commonOptions.scales.y.ticks,
+                                    callback: (value) => `${value}A`
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // Fuel Cell Power Chart
+                this.fcPowerChart = new Chart(document.getElementById('fuelCellPowerChart'), {
+                    type: 'line',
+                    data: {
+                        datasets: [{
+                            label: 'FC Power',
+                            data: [],
+                            borderColor: '#ffffff',
+                            backgroundColor: 'rgba(255, 255, 255, 0.1)'
+                        }]
+                    },
+                    options: {
+                        ...commonOptions,
+                        scales: {
+                            ...commonOptions.scales,
+                            y: {
+                                ...commonOptions.scales.y,
+                                min: 0,
+                                max: 600,
+                                ticks: {
+                                    ...commonOptions.scales.y.ticks,
+                                    callback: (value) => `${value}W`
+                                }
+                            }
+                        }
+                    }
+                });
+
+                this.lastValues = {
+                    batteryVoltage: 11.1,
+                    fuelCellVoltage: 12.0,
+                    fuelCellCurrent: 0,
+                    fuelCellPower: 0
+                };
+            }
+
+            updateCharts(sample) {
+                const smoothedSample = {
+                    timestamp: sample.timestamp,
+                    batteryVoltage: this.applySmoothing(sample.batteryVoltage, this.lastValues.batteryVoltage),
+                    fuelCellVoltage: this.applySmoothing(sample.fuelCellVoltage, this.lastValues.fuelCellVoltage),
+                    fuelCellCurrent: this.applySmoothing(sample.fuelCellCurrent, this.lastValues.fuelCellCurrent),
+                    fuelCellPower: this.applySmoothing(sample.fuelCellPower, this.lastValues.fuelCellPower)
+                };
+
+                this.lastValues = smoothedSample;
+
+                // Update value displays
+                document.getElementById('batteryValue').textContent = 
+                    `${smoothedSample.batteryVoltage.toFixed(3)}`;
+                document.getElementById('fuelCellVoltageValue').textContent = 
+                    `${smoothedSample.fuelCellVoltage.toFixed(3)}`;
+                document.getElementById('fuelCellCurrentValue').textContent = 
+                    `${smoothedSample.fuelCellCurrent.toFixed(3)}`;
+                document.getElementById('fuelCellPowerValue').textContent = 
+                    `${smoothedSample.fuelCellPower.toFixed(3)}`;
+
+                // Update charts
+                const maxPoints = 100;
+                
+                [this.batteryChart, this.fcVoltageChart, this.fcCurrentChart, this.fcPowerChart].forEach((chart, index) => {
+                    const values = [
+                        smoothedSample.batteryVoltage,
+                        smoothedSample.fuelCellVoltage,
+                        smoothedSample.fuelCellCurrent,
+                        smoothedSample.fuelCellPower
+                    ];
+                    
+                    chart.data.datasets[0].data.push({
+                        x: sample.timestamp,
+                        y: values[index]
+                    });
+
+                    if (chart.data.datasets[0].data.length > maxPoints) {
+                        chart.data.datasets[0].data.shift();
+                    }
+
+                    chart.update('none');
+                });
+            }
+
+            start() {
+                // Hide loading screen
+                setTimeout(() => {
+                    document.getElementById('loading').style.display = 'none';
+                }, 1000);
+
+                // Main update loop
+                setInterval(() => {
+                    if (!this.paused) {
+                        const sample = this.generateSample();
+                        this.updateCharts(sample);
+                        this.checkAlerts(sample);
+                        this.updateStats();
+                    }
+                    this.updateTimestamp();
+                }, 100); // 10Hz
+            }
+
+            toggleSmoothing() {
+                this.smoothing = !this.smoothing;
+                const btn = document.getElementById('smoothingBtn');
+                btn.classList.toggle('active', this.smoothing);
+            }
+
+            togglePause() {
+                this.paused = !this.paused;
+                const btn = document.getElementById('pauseBtn');
+                btn.textContent = this.paused ? 'RESUME' : 'PAUSE';
+                btn.classList.toggle('active', this.paused);
+            }
+
+            reset() {
+                this.sampleCount = 0;
+                this.maxPower = 0;
+                this.totalCurrent = 0;
+                this.minBattery = 12.0;
+                this.startTime = Date.now();
+                
+                [this.batteryChart, this.fcVoltageChart, this.fcCurrentChart, this.fcPowerChart].forEach(chart => {
+                    chart.data.datasets[0].data = [];
+                    chart.update();
+                });
+                
+                this.updateStats();
+            }
+        }
+
+        // Initialize dashboard when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            const simulator = new TelemetrySimulator();
+
+            // Control button event listeners
+            document.getElementById('smoothingBtn').addEventListener('click', () => {
+                simulator.toggleSmoothing();
+            });
+
+            document.getElementById('pauseBtn').addEventListener('click', () => {
+                simulator.togglePause();
+            });
+
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                simulator.reset();
+            });
+
+            // Generate a new run ID
+            const runId = `RUN-${new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}`;
+            document.getElementById('runId').textContent = runId;
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+VS Code Marketplace Setup - Easy Installation for Your Friend
+
+=== STEP 1: Install VS Code Extensions ===
+
+Open VS Code → Go to Extensions (Ctrl+Shift+X) → Search and Install:
+
+1. **Flutter** (by Dart Code)
+2. **Dart** (by Dart Code) 
+3. **Python** (by Microsoft)
+4. **Python Extension Pack** (by Don Jayamanne)
+
+=== STEP 2: Flutter Setup via VS Code ===
+
+After installing Flutter extension:
+1. Press Ctrl+Shift+P
+2. Type: "Flutter: New Project"
+3. Select "Application"
+4. Choose folder location
+5. Name it "hello_world_app"
+6. VS Code will create everything automatically!
+
+=== STEP 3: Python Setup via VS Code ===
+
+After installing Python extension:
+1. Press Ctrl+Shift+P
+2. Type: "Python: Select Interpreter"
+3. Choose Python version
+4. Create new file: hello.py
+5. VS Code will handle everything!
+
+=== STEP 4: Run Flutter App ===
+
+1. Open the Flutter project in VS Code
+2. Press F5 or Ctrl+F5
+3. VS Code will ask which device to run on
+4. Choose "Chrome" or "Web Server"
+5. App runs automatically!
+
+=== STEP 5: Run Python App ===
+
+1. Create hello.py file
+2. Write: print("Hello World!")
+3. Press F5 or click "Run Python File" button
+4. Output appears in VS Code terminal
+
+=== VS Code Extensions Your Friend Needs ===
+- Flutter (includes Dart)
+- Python Extension Pack
+- Live Server (for web development)
+
+=== Alternative: Use VS Code Built-in Terminal ===
+
+VS Code has built-in terminal (Ctrl+`):
+- pip install flask
+- flutter create myapp
+- python hello.py
+
+=== No Command Line Needed! ===
+
+VS Code extensions handle:
+✅ Flutter project creation
+✅ Python environment setup  
+✅ Running apps with F5
+✅ Built-in terminal
+✅ IntelliSense and debugging
+
+Your friend just needs VS Code + Extensions = Everything works!

@@ -1,0 +1,57 @@
+Commands to fix these EXACT 3 flutter doctor errors:
+
+=== ERROR 1: Android toolchain - Unable to locate Android SDK ===
+
+Commands to fix:
+1. Download Android Studio: https://developer.android.com/studio/index.html
+2. Install Android Studio with default settings
+3. Open Android Studio → More Actions → SDK Manager
+4. Install Android SDK (check all recommended)
+5. Run: flutter config --android-sdk "C:\Users\%USERNAME%\AppData\Local\Android\Sdk"
+6. Run: flutter doctor --android-licenses
+   (Type 'y' for all prompts)
+
+=== ERROR 2: Visual Studio - develop Windows apps ===
+
+Commands to fix:
+1. Download Visual Studio: https://visualstudio.microsoft.com/downloads/
+2. Choose "Desktop development with C++" workload
+3. Make sure these are checked:
+   - C++ CMake tools
+   - Windows 10/11 SDK  
+   - C++ compiler
+4. Install
+5. Run: flutter doctor
+
+=== ERROR 3: Android Studio (not installed) ===
+
+This is the SAME as Error 1 - just install Android Studio from:
+https://developer.android.com/studio/index.html
+
+=== Quick Fix Commands (after downloads) ===
+
+Run these in order:
+```
+flutter config --android-sdk "C:\Users\%USERNAME%\AppData\Local\Android\Sdk"
+flutter doctor --android-licenses
+flutter doctor
+```
+
+=== Web-Only Alternative (Skip Android/Windows) ===
+
+If your friend only wants web apps:
+```
+flutter config --enable-web
+flutter doctor
+```
+
+Then ignore the Android/Visual Studio errors and just run:
+```
+flutter run -d chrome
+```
+
+=== Downloads Needed ===
+• Android Studio: https://developer.android.com/studio/index.html
+• Visual Studio: https://visualstudio.microsoft.com/downloads/
+
+That's it! These 2 downloads fix all 3 errors.

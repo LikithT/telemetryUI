@@ -1,0 +1,52 @@
+Commands to fix ALL Flutter doctor errors for your friend:
+
+=== STEP 1: Download Android Studio ===
+1. Go to: https://developer.android.com/studio/index.html
+2. Download Android Studio
+3. Install with default settings
+4. Open Android Studio
+5. Go to: Configure > SDK Manager
+6. Install Android SDK (check all recommended items)
+
+=== STEP 2: Accept Android licenses ===
+flutter doctor --android-licenses
+(Type 'y' for all prompts)
+
+=== STEP 3: Download Visual Studio (for Windows development) ===
+1. Go to: https://visualstudio.microsoft.com/downloads/
+2. Download "Desktop development with C++" workload
+3. Install with C++ components selected
+
+=== STEP 4: Configure Flutter ===
+flutter config --android-sdk "C:\Users\[USERNAME]\AppData\Local\Android\Sdk"
+flutter doctor
+
+=== STEP 5: Install Chrome (if missing) ===
+1. Go to: https://www.google.com/chrome/
+2. Download and install Chrome
+
+=== STEP 6: Verify everything works ===
+flutter doctor -v
+
+=== ALTERNATIVE: Skip Android Setup (Web Only) ===
+If your friend only wants web apps:
+
+1. Install Chrome: https://www.google.com/chrome/
+2. Run: flutter config --enable-web
+3. Run: flutter doctor
+4. Skip Android Studio (web apps don't need it)
+
+=== Quick Commands After Installation ===
+flutter doctor --android-licenses
+flutter config --enable-web
+flutter doctor -v
+
+=== Downloads List ===
+• Android Studio: https://developer.android.com/studio/index.html
+• Visual Studio: https://visualstudio.microsoft.com/downloads/
+• Chrome: https://www.google.com/chrome/
+
+After installing these, run:
+flutter doctor
+
+All errors should be fixed!

@@ -1,0 +1,160 @@
+version: '3.8'
+
+services:
+  # InfluxDB - Time series database
+  influxdb:
+    image: influxdb:2.7
+    container_name: telemetry-influxdb
+    ports:
+      - "8086:8086"
+    environment:
+      - DOCKER_INFLUXDB_INIT_MODE=setup
+      - DOCKER_INFLUXDB_INIT_USERNAME=admin
+      - DOCKER_INFLUXDB_INIT_PASSWORD=telemetry123
+      - DOCKER_INFLUXDB_INIT_ORG=rc-telemetry
+      - DOCKER_INFLUXDB_INIT_BUCKET=telemetry
+      - DOCKER_INFLUXDB_INIT_RETENTION=30d
+      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=telemetry-token-12345
+    volumes:
+      - influxdb_data:/var/lib/influxdb2
+      - ./influxdb/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8086/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - telemetry
+
+  # OpenTelemetry Collector
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.91.0
+    container_name: telemetry-collector
+    command: ["--config=/etc/otelcol/otel-collector.yaml"]
+    ports:
+      - "4317:4317"   # OTLP gRPC receiver
+      - "4318:4318"   # OTLP HTTP receiver
+      - "8888:8888"   # Prometheus metrics
+      - "13133:13133" # Health check
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/otel-collector.yaml
+    depends_on:
+      influxdb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:13133/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - telemetry
+
+  # Jaeger for distributed tracing
+  jaeger:
+    image: jaegertracing/all-in-one:1.51
+    container_name: telemetry-jaeger
+    ports:
+      - "16686:16686"  # Jaeger UI
+      - "14250:14250"  # Jaeger gRPC
+      - "14268:14268"  # Jaeger HTTP
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+      - LOG_LEVEL=debug
+    networks:
+      - telemetry
+
+  # Grafana for dashboards
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: telemetry-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=telemetry123
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_FEATURE_TOGGLES_ENABLE=publicDashboards
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+    depends_on:
+      influxdb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - telemetry
+
+  # FastAPI backend
+  telemetry-api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: telemetry-api
+    ports:
+      - "8000:8000"
+    environment:
+      - INFLUXDB_URL=http://influxdb:8086
+      - INFLUXDB_TOKEN=telemetry-token-12345
+      - INFLUXDB_ORG=rc-telemetry
+      - INFLUXDB_BUCKET=telemetry
+      - OTEL_COLLECTOR_ENDPOINT=http://otel-collector:4317
+      - ENVIRONMENT=production
+    depends_on:
+      influxdb:
+        condition: service_healthy
+      otel-collector:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - telemetry
+
+  # React dashboard with animations
+  telemetry-dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    container_name: telemetry-dashboard
+    ports:
+      - "3001:3000"
+    environment:
+      - REACT_APP_API_URL=http://localhost:8000
+      - REACT_APP_ANIMATIONS=on
+      - REACT_APP_THEME=mono
+    depends_on:
+      - telemetry-api
+    networks:
+      - telemetry
+
+  # Python publisher (for demo)
+  telemetry-publisher:
+    build:
+      context: ./publisher
+      dockerfile: Dockerfile
+    container_name: telemetry-publisher
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - DEVICE_ID=rc-001
+      - CAR_ID=formula-e-01
+      - SIMULATE=true
+      - HZ=10
+    depends_on:
+      otel-collector:
+        condition: service_healthy
+    networks:
+      - telemetry
+
+volumes:
+  influxdb_data:
+  grafana_data:
+
+networks:
+  telemetry:
+    driver: bridge

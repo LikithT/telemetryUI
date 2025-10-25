@@ -1,0 +1,42 @@
+apiVersion: 1
+
+datasources:
+  - name: InfluxDB
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8086
+    isDefault: true
+    jsonData:
+      version: Flux
+      organization: rc-telemetry
+      defaultBucket: telemetry
+      tlsSkipVerify: true
+    secureJsonData:
+      token: telemetry-token-12345
+    editable: true
+
+  - name: InfluxDB-1min
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8086
+    jsonData:
+      version: Flux
+      organization: rc-telemetry
+      defaultBucket: telemetry-1min
+      tlsSkipVerify: true
+    secureJsonData:
+      token: telemetry-token-12345
+    editable: true
+
+  - name: InfluxDB-1hour
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8086
+    jsonData:
+      version: Flux
+      organization: rc-telemetry
+      defaultBucket: telemetry-1hour
+      tlsSkipVerify: true
+    secureJsonData:
+      token: telemetry-token-12345
+    editable: true

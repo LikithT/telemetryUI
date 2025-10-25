@@ -1,0 +1,27 @@
+Commands for your friend to type (in order):
+
+1. Create a new Flutter project:
+flutter create my_hello_app
+
+2. Go into the project folder:
+cd my_hello_app
+
+3. Replace the main.dart file with the Hello World code:
+(Copy the main.dart code from COMPLETE_FLUTTER_PACKAGE.md)
+
+4. Enable web support:
+flutter config --enable-web
+
+5. Get dependencies:
+flutter pub get
+
+6. Run the app:
+flutter run -d chrome
+
+That's it! The Hello World app should open in Chrome.
+
+Alternative single command (if they want to run on web server):
+flutter run -d web-server
+
+To stop the app later:
+Press 'q' in the terminal

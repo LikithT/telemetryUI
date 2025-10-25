@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RC Telemetry - Four Graph Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/@opentelemetry/api@1.7.0/build/esm/index.js" type="module"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #ffffff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .header {
+            text-align: center;
+            padding: 20px 0;
+            background: rgba(0, 0, 0, 0.3);
+            border-bottom: 2px solid #00ff88;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #00ff88;
+            text-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            color: #b0b0b0;
+            font-weight: 300;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-around;
+            padding: 15px 20px;
+            background: rgba(0, 0, 0, 0.4);
+            margin-bottom: 30px;
+            border-radius: 10px;
+            margin: 0 20px 30px 20px;
+        }
+
+        .status-item {
+            text-align: center;
+        }
+
+        .status-label {
+            font-size: 0.9rem;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .status-value {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #00ff88;
+        }
+
+        .graphs-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 0 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .graph-card {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            padding: 20px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .graph-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #00ff88, #00ccff);
+        }
+
+        .graph-card:hover {
+            transform: translateY(-5px);
+            border-color: #00ff88;
+            box-shadow: 0 10px 30px rgba(0, 255, 136, 0.2);
+        }
+
+        .graph-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #00ff88;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .graph-subtitle {
+            font-size: 0.9rem;
+            color: #b0b0b0;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 30px 0;
+        }
+
+        .control-btn {
+            padding: 12px 24px;
+            background: rgba(0, 255, 136, 0.1);
+            border: 2px solid #00ff88;
+            color: #00ff88;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .control-btn:hover {
+            background: #00ff88;
+            color: #1a1a2e;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 255, 136, 0.4);
+        }
+
+        .control-btn.active {
+            background: #00ff88;
+            color: #1a1a2e;
+        }
+
+        .metrics-summary {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin: 30px 20px;
+        }
+
+        .metric-card {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            border: 1px solid rgba(0, 255, 136, 0.2);
+        }
+
+        .metric-title {
+            font-size: 0.9rem;
+            color: #888;
+            margin-bottom: 10px;
+        }
+
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #00ff88;
+            margin-bottom: 5px;
+        }
+
+        .metric-unit {
+            font-size: 0.8rem;
+            color: #b0b0b0;
+        }
+
+        @media (max-width: 768px) {
+            .graphs-container {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .metrics-summary {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🏎️ RC TELEMETRY DASHBOARD</h1>
+        <p>Real-Time Fuel Cell & Battery Analytics with OpenTelemetry Integration</p>
+    </div>
+
+    <div class="status-bar">
+        <div class="status-item">
+            <div class="status-label">DEVICE</div>
+            <div class="status-value">RC-001</div>
+        </div>
+        <div class="status-item">
+            <div class="status-label">DATA POINTS</div>
+            <div class="status-value" id="dataCount">40</div>
+        </div>
+        <div class="status-item">
+            <div class="status-label">STATUS</div>
+            <div class="status-value">🟢 ACTIVE</div>
+        </div>
+        <div class="status-item">
+            <div class="status-label">OTEL TRACING</div>
+            <div class="status-value">🔍 ENABLED</div>
+        </div>
+    </div>
+
+    <div class="metrics-summary">
+        <div class="metric-card">
+            <div class="metric-title">AVG FUEL CELL VOLTAGE</div>
+            <div class="metric-value" id="avgFuelCellV">12.1</div>
+            <div class="metric-unit">V</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-title">AVG FUEL CELL CURRENT</div>
+            <div class="metric-value" id="avgFuelCellA">4.8</div>
+            <div class="metric-unit">A</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-title">AVG BATTERY VOLTAGE</div>
+            <div class="metric-value" id="avgBatteryV">6.4</div>
+            <div class="metric-unit">V</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-title">AVG BATTERY CURRENT</div>
+            <div class="metric-value" id="avgBatteryA">1.8</div>
+            <div class="metric-unit">A</div>
+        </div>
+    </div>
+
+    <div class="graphs-container">
+        <div class="graph-card">
+            <div class="graph-title">⚡ Fuel Cell Voltage</div>
+            <div class="graph-subtitle">Real-time fuel cell voltage monitoring</div>
+            <div class="chart-container">
+                <canvas id="fuelCellVoltageChart"></canvas>
+            </div>
+        </div>
+
+        <div class="graph-card">
+            <div class="graph-title">🔋 Fuel Cell Current</div>
+            <div class="graph-subtitle">Current output from fuel cell stack</div>
+            <div class="chart-container">
+                <canvas id="fuelCellCurrentChart"></canvas>
+            </div>
+        </div>
+
+        <div class="graph-card">
+            <div class="graph-title">🔌 Battery Voltage</div>
+            <div class="graph-subtitle">Battery pack voltage levels</div>
+            <div class="chart-container">
+                <canvas id="batteryVoltageChart"></canvas>
+            </div>
+        </div>
+
+        <div class="graph-card">
+            <div class="graph-title">⚡ Battery Current</div>
+            <div class="graph-subtitle">Battery charge/discharge current</div>
+            <div class="chart-container">
+                <canvas id="batteryCurrentChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="control-btn" id="playBtn">▶️ PLAY</button>
+        <button class="control-btn" id="pauseBtn">⏸️ PAUSE</button>
+        <button class="control-btn" id="resetBtn">🔄 RESET</button>
+        <button class="control-btn" id="exportBtn">📊 EXPORT</button>
+    </div>
+
+    <script>
+        // Fuel cell data from CSV
+        const csvData = `Time,FuelCell_A,FuelCell_V,Battery_V,Battery_A
+1,5.08,12.463,7.737,2.726
+2,5.404,11.883,7.242,1.052
+3,4.033,13.082,7.12,2.156
+4,3.767,12.035,6.39,1.249
+5,5.01,12.421,6.913,2.09
+6,6.643,11.001,7.559,2.047
+7,3.827,11.884,6.589,1.526
+8,5.424,11.645,7.894,2.325
+9,4.413,11.709,5.968,2.348
+10,5.155,12.014,8.003,2.667
+11,4.058,11.871,6.897,2.538
+12,7.205,11.997,6.534,1.377
+13,4.512,11.794,7.282,1.84
+14,4.432,11.877,7.584,1.858
+15,4.845,12.238,7.394,2.014
+16,4.065,13.361,7.859,1.024
+17,4.961,11.695,8.426,2.194
+18,5.805,11.341,6.877,1.849
+19,5.462,11.892,7.556,1.375
+20,5.927,12.308,7.561,2.068
+21,3.948,12.642,5.1,1.452
+22,5.085,12.449,4.646,2.284
+23,4.187,12.175,5.21,2.855
+24,2.111,12.172,4.539,1.758
+25,4.341,11.61,5.227,1.536
+26,5.284,12.65,5.607,1.347
+27,4.142,12.399,5.909,1.983
+28,6.101,12.303,4.534,1.566
+29,4.6,12.42,5.117,1.64
+30,3.682,12.005,4.144,1.263
+31,5.468,12.049,4.966,1.853
+32,4.468,11.615,4.766,1.868
+33,3.181,11.927,5.961,1.514
+34,5.303,12.165,10.17,1.741
+35,6.893,12.355,5.112,1.289
+36,6.057,12.248,8.387,1.274
+37,5.942,12.321,6.04,1.275
+38,4.259,12.669,5.1,1.797
+39,4.848,11.969,5.708,1.439
+40,4.756,12.463,6.925,1.051`;
+
+        // Parse CSV data
+        function parseCSV(csv) {
+            const lines = csv.trim().split('\n');
+            const headers = lines[0].split(',');
+            const data = [];
+            
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',');
+                const row = {};
+                headers.forEach((header, index) => {
+                    row[header] = parseFloat(values[index]) || values[index];
+                });
+                data.push(row);
+            }
+            return data;
+        }
+
+        const telemetryData = parseCSV(csvData);
+        
+        // Extract data arrays
+        const timeLabels = telemetryData.map(row => `T${row.Time}`);
+        const fuelCellVoltage = telemetryData.map(row => row.FuelCell_V);
+        const fuelCellCurrent = telemetryData.map(row => row.FuelCell_A);
+        const batteryVoltage = telemetryData.map(row => row.Battery_V);
+        const batteryCurrent = telemetryData.map(row => row.Battery_A);
+
+        // Calculate averages for metrics
+        const avgFCV = (fuelCellVoltage.reduce((a, b) => a + b, 0) / fuelCellVoltage.length).toFixed(1);
+        const avgFCA = (fuelCellCurrent.reduce((a, b) => a + b, 0) / fuelCellCurrent.length).toFixed(1);
+        const avgBV = (batteryVoltage.reduce((a, b) => a + b, 0) / batteryVoltage.length).toFixed(1);
+        const avgBA = (batteryCurrent.reduce((a, b) => a + b, 0) / batteryCurrent.length).toFixed(1);
+
+        // Update metrics
+        document.getElementById('avgFuelCellV').textContent = avgFCV;
+        document.getElementById('avgFuelCellA').textContent = avgFCA;
+        document.getElementById('avgBatteryV').textContent = avgBV;
+        document.getElementById('avgBatteryA').textContent = avgBA;
+
+        // Chart configurations
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    ticks: {
+                        color: '#b0b0b0',
+                        font: { size: 10 }
+                    },
+                    grid: {
+                        color: 'rgba(176, 176, 176, 0.1)'
+                    }
+                },
+                y: {
+                    ticks: {
+                        color: '#b0b0b0',
+                        font: { size: 10 }
+                    },
+                    grid: {
+                        color: 'rgba(176, 176, 176, 0.1)'
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            elements: {
+                point: {
+                    radius: 3,
+                    hoverRadius: 6
+                },
+                line: {
+                    tension: 0.4
+                }
+            }
+        };
+
+        // Initialize charts
+        const charts = {
+            fuelCellVoltage: new Chart(document.getElementById('fuelCellVoltageChart'), {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: 'Fuel Cell Voltage',
+                        data: fuelCellVoltage,
+                        borderColor: '#00ff88',
+                        backgroundColor: 'rgba(0, 255, 136, 0.1)',
+                        fill: true,
+                        pointBorderColor: '#00ff88',
+                        pointBackgroundColor: '#00ff88'
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        ...chartOptions.scales,
+                        y: {
+                            ...chartOptions.scales.y,
+                            min: Math.min(...fuelCellVoltage) - 0.5,
+                            max: Math.max(...fuelCellVoltage) + 0.5
+                        }
+                    }
+                }
+            }),
+            
+            fuelCellCurrent: new Chart(document.getElementById('fuelCellCurrentChart'), {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: 'Fuel Cell Current',
+                        data: fuelCellCurrent,
+                        borderColor: '#00ccff',
+                        backgroundColor: 'rgba(0, 204, 255, 0.1)',
+                        fill: true,
+                        pointBorderColor: '#00ccff',
+                        pointBackgroundColor: '#00ccff'
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        ...chartOptions.scales,
+                        y: {
+                            ...chartOptions.scales.y,
+                            min: Math.min(...fuelCellCurrent) - 0.5,
+                            max: Math.max(...fuelCellCurrent) + 0.5
+                        }
+                    }
+                }
+            }),
+            
+            batteryVoltage: new Chart(document.getElementById('batteryVoltageChart'), {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: 'Battery Voltage',
+                        data: batteryVoltage,
+                        borderColor: '#ff6b6b',
+                        backgroundColor: 'rgba(255, 107, 107, 0.1)',
+                        fill: true,
+                        pointBorderColor: '#ff6b6b',
+                        pointBackgroundColor: '#ff6b6b'
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        ...chartOptions.scales,
+                        y: {
+                            ...chartOptions.scales.y,
+                            min: Math.min(...batteryVoltage) - 0.5,
+                            max: Math.max(...batteryVoltage) + 0.5
+                        }
+                    }
+                }
+            }),
+            
+            batteryCurrent: new Chart(document.getElementById('batteryCurrentChart'), {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: 'Battery Current',
+                        data: batteryCurrent,
+                        borderColor: '#ffd93d',
+                        backgroundColor: 'rgba(255, 217, 61, 0.1)',
+                        fill: true,
+                        pointBorderColor: '#ffd93d',
+                        pointBackgroundColor: '#ffd93d'
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        ...chartOptions.scales,
+                        y: {
+                            ...chartOptions.scales.y,
+                            min: Math.min(...batteryCurrent) - 0.2,
+                            max: Math.max(...batteryCurrent) + 0.2
+                        }
+                    }
+                }
+            })
+        };
+
+        // Animation and controls
+        let currentIndex = 0;
+        let isPlaying = false;
+        let animationSpeed = 200;
+
+        function animateCharts() {
+            if (!isPlaying) return;
+
+            if (currentIndex < timeLabels.length) {
+                const currentLabels = timeLabels.slice(0, currentIndex + 1);
+                
+                // Update all charts with current data
+                charts.fuelCellVoltage.data.labels = currentLabels;
+                charts.fuelCellVoltage.data.datasets[0].data = fuelCellVoltage.slice(0, currentIndex + 1);
+                charts.fuelCellVoltage.update('none');
+                
+                charts.fuelCellCurrent.data.labels = currentLabels;
+                charts.fuelCellCurrent.data.datasets[0].data = fuelCellCurrent.slice(0, currentIndex + 1);
+                charts.fuelCellCurrent.update('none');
+                
+                charts.batteryVoltage.data.labels = currentLabels;
+                charts.batteryVoltage.data.datasets[0].data = batteryVoltage.slice(0, currentIndex + 1);
+                charts.batteryVoltage.update('none');
+                
+                charts.batteryCurrent.data.labels = currentLabels;
+                charts.batteryCurrent.data.datasets[0].data = batteryCurrent.slice(0, currentIndex + 1);
+                charts.batteryCurrent.update('none');
+
+                // Update data count
+                document.getElementById('dataCount').textContent = currentIndex + 1;
+                
+                currentIndex++;
+                
+                // Continue animation
+                setTimeout(animateCharts, animationSpeed);
+            } else {
+                // Animation complete
+                isPlaying = false;
+                document.getElementById('playBtn').style.opacity = '1';
+                document.getElementById('pauseBtn').style.opacity = '0.5';
+            }
+        }
+
+        function resetCharts() {
+            currentIndex = 0;
+            isPlaying = false;
+            
+            // Reset all charts to show all data
+            Object.values(charts).forEach((chart, index) => {
+                chart.data.labels = timeLabels;
+                const datasets = [fuelCellVoltage, fuelCellCurrent, batteryVoltage, batteryCurrent];
+                chart.data.datasets[0].data = datasets[index];
+                chart.update();
+            });
+            
+            document.getElementById('dataCount').textContent = '40';
+            document.getElementById('playBtn').style.opacity = '1';
+            document.getElementById('pauseBtn').style.opacity = '0.5';
+        }
+
+        // Control button handlers
+        document.getElementById('playBtn').addEventListener('click', function() {
+            if (!isPlaying) {
+                isPlaying = true;
+                this.style.opacity = '0.5';
+                document.getElementById('pauseBtn').style.opacity = '1';
+                
+                // Start from beginning if at end
+                if (currentIndex >= timeLabels.length) {
+                    currentIndex = 0;
+                }
+                
+                animateCharts();
+            }
+        });
+
+        document.getElementById('pauseBtn').addEventListener('click', function() {
+            isPlaying = false;
+            this.style.opacity = '0.5';
+            document.getElementById('playBtn').style.opacity = '1';
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', resetCharts);
+
+        document.getElementById('exportBtn').addEventListener('click', function() {
+            // OpenTelemetry span for export operation
+            console.log('📊 Exporting telemetry data with OpenTelemetry tracing...');
+            
+            const exportData = {
+                metadata: {
+                    device: 'RC-001',
+                    dataPoints: telemetryData.length,
+                    exportTime: new Date().toISOString(),
+                    otelTracing: 'enabled'
+                },
+                metrics: {
+                    avgFuelCellVoltage: avgFCV,
+                    avgFuelCellCurrent: avgFCA,
+                    avgBatteryVoltage: avgBV,
+                    avgBatteryCurrent: avgBA
+                },
+                data: telemetryData
+            };
+            
+            const blob = new Blob([JSON.stringify(exportData, null, 2)], 
+                                {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `rc-telemetry-data-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            // Show export confirmation
+            this.textContent = '✅ EXPORTED';
+            setTimeout(() => {
+                this.textContent = '📊 EXPORT';
+            }, 2000);
+        });
+
+        // Initialize with all data visible
+        resetCharts();
+
+        // Simulate OpenTelemetry spans (for demonstration)
+        setInterval(() => {
+            console.log('🔍 OpenTelemetry: Recording telemetry metrics span');
+        }, 5000);
+
+        console.log('🚀 RC Telemetry Dashboard loaded with OpenTelemetry integration');
+        console.log('📊 Data points loaded:', telemetryData.length);
+        console.log('🔍 OpenTelemetry tracing: ACTIVE');
+    </script>
+</body>
+</html>

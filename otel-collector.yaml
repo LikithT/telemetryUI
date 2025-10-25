@@ -1,0 +1,94 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    limit_mib: 512
+    spike_limit_mib: 128
+    check_interval: 5s
+
+  batch:
+    timeout: 1s
+    send_batch_size: 1024
+    send_batch_max_size: 2048
+
+  resource:
+    attributes:
+      - key: service.name
+        value: "rc-telemetry"
+        action: upsert
+      - key: service.version
+        value: "1.0.0"
+        action: upsert
+
+  attributes:
+    actions:
+      - key: deployment.environment
+        value: "production"
+        action: upsert
+
+exporters:
+  # InfluxDB exporter
+  influxdb:
+    endpoint: http://influxdb:8086
+    token: "telemetry-token-12345"
+    org: "rc-telemetry"
+    bucket: "telemetry"
+    metrics_schema: telegraf-prometheus-v2
+    timeout: 10s
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 300s
+
+  # Prometheus exporter for monitoring
+  prometheus:
+    endpoint: "0.0.0.0:8889"
+    metric_expiration: 180m
+    enable_open_metrics: true
+
+  # Logging for debugging
+  logging:
+    loglevel: info
+    sampling_initial: 2
+    sampling_thereafter: 500
+  
+  # OTLP exporter for traces to Jaeger
+  otlp/jaeger:
+    endpoint: http://jaeger:4317
+    tls:
+      insecure: true
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  pprof:
+    endpoint: 0.0.0.0:1777
+  zpages:
+    endpoint: 0.0.0.0:55679
+
+service:
+  extensions: [health_check, pprof, zpages]
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, attributes, batch]
+      exporters: [influxdb, prometheus, logging]
+    
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, attributes, batch]
+      exporters: [otlp/jaeger, logging]
+  
+  telemetry:
+    logs:
+      level: info
+    metrics:
+      level: detailed
+      address: 0.0.0.0:8890

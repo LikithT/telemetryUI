@@ -1,0 +1,285 @@
+apiVersion: 1
+
+groups:
+  - name: rc-telemetry-alerts
+    folder: RC Telemetry
+    interval: 10s
+    rules:
+      - uid: battery-undervoltage
+        title: Battery Undervoltage Alert
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasource:
+              type: influxdb
+              uid: influxdb
+            model:
+              query: |
+                from(bucket: "telemetry")
+                  |> range(start: -2m)
+                  |> filter(fn: (r) => r["_measurement"] == "battery_voltage_v")
+                  |> aggregateWindow(every: 10s, fn: mean, createEmpty: false)
+                  |> yield()
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 6.6
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - A
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 6.6
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Alerting
+        for: 2s
+        annotations:
+          description: Battery voltage has dropped below 6.6V for more than 2 seconds. This may indicate critical battery condition.
+          summary: Battery undervoltage detected on device {{ $labels.device_id }}
+        labels:
+          severity: critical
+          team: rc-team
+
+      - uid: fuelcell-overcurrent
+        title: Fuel Cell Overcurrent Alert
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasource:
+              type: influxdb
+              uid: influxdb
+            model:
+              query: |
+                from(bucket: "telemetry")
+                  |> range(start: -1m)
+                  |> filter(fn: (r) => r["_measurement"] == "fuelcell_current_a")
+                  |> aggregateWindow(every: 5s, fn: mean, createEmpty: false)
+                  |> yield()
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 45
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - A
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 45
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: NoData
+        execErrState: Alerting
+        for: 1s
+        annotations:
+          description: Fuel cell current has exceeded 45A for more than 1 second. This may indicate overload condition.
+          summary: Fuel cell overcurrent detected on device {{ $labels.device_id }}
+        labels:
+          severity: warning
+          team: rc-team
+
+      - uid: data-dropout
+        title: Data Dropout Alert
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 180
+              to: 0
+            datasource:
+              type: influxdb
+              uid: influxdb
+            model:
+              query: |
+                from(bucket: "telemetry")
+                  |> range(start: -3m)
+                  |> filter(fn: (r) => r["_measurement"] =~ /battery_voltage_v|fuelcell_voltage_v/)
+                  |> aggregateWindow(every: 30s, fn: count, createEmpty: true)
+                  |> yield()
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - A
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 3s
+        annotations:
+          description: No telemetry data received from device for more than 3 seconds. Device may be offline or experiencing connectivity issues.
+          summary: Data dropout detected for device {{ $labels.device_id }}
+        labels:
+          severity: warning
+          team: rc-team
